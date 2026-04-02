@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StockMind — AI Inventory Control</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0d11;
+      --surface: #13161d;
+      --surface2: #1c2030;
+      --border: #252a38;
+      --accent: #00e5a0;
+      --accent2: #4f8eff;
+      --warn: #ff7043;
+      --text: #e8ecf4;
+      --muted: #6b7490;
+      --mono: 'DM Mono', monospace;
+      --head: 'Syne', sans-serif;
+      --body: 'DM Sans', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--body);
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      grid-template-columns: 280px 1fr 360px;
+      grid-template-areas:
+        "header header header"
+        "sidebar main chat"
+        "footer footer footer";
+    }
+
+    /* ── HEADER ── */
+    header {
+      grid-area: header;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .logo { font-family: var(--head); font-size: 1.35rem; letter-spacing: -0.5px; }
+    .logo span { color: var(--accent); }
+    .header-meta { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); display: flex; gap: 18px; align-items: center; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+
+    /* ── SIDEBAR ── */
+    aside {
+      grid-area: sidebar;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 24px 18px;
+      overflow-y: auto;
+    }
+    .sidebar-title { font-family: var(--mono); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin-bottom: 14px; padding-left: 4px; }
+
+    .add-form { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 20px; }
+    .add-form input, .add-form select {
+      width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      color: var(--text); font-family: var(--body); font-size: 0.82rem;
+      padding: 8px 10px; margin-bottom: 8px; outline: none; transition: border .2s;
+    }
+    .add-form input:focus, .add-form select:focus { border-color: var(--accent); }
+    .add-form select option { background: var(--bg); }
+    .btn {
+      width: 100%; padding: 9px; background: var(--accent); color: #000; border: none;
+      border-radius: 6px; font-family: var(--head); font-size: 0.85rem; cursor: pointer;
+      transition: opacity .2s, transform .1s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn:active { transform: scale(.97); }
+    .btn-warn { background: var(--warn); color: #fff; margin-top: 6px; }
+
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    .stat-card {
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px 10px; text-align: center;
+    }
+    .stat-num { font-family: var(--mono); font-size: 1.3rem; color: var(--accent); }
+    .stat-label { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+
+    .cat-list { display: flex; flex-direction: column; gap: 6px; }
+    .cat-chip {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 6px; padding: 7px 10px; font-size: 0.78rem;
+      cursor: pointer; transition: border-color .2s;
+    }
+    .cat-chip:hover, .cat-chip.active { border-color: var(--accent2); }
+    .cat-count { font-family: var(--mono); font-size: 0.7rem; color: var(--accent2); }
+
+    /* ── MAIN TABLE ── */
+    main {
+      grid-area: main;
+      padding: 24px 28px;
+      overflow-y: auto;
+    }
+    .main-toolbar {
+      display: flex; gap: 10px; margin-bottom: 18px; align-items: center;
+    }
+    .search-box {
+      flex: 1; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 14px; color: var(--text); font-family: var(--body);
+      font-size: 0.85rem; outline: none; transition: border .2s;
+    }
+    .search-box:focus { border-color: var(--accent2); }
+    .filter-select {
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+      color: var(--text); font-family: var(--body); font-size: 0.82rem;
+      padding: 9px 12px; outline: none; cursor: pointer;
+    }
+
+    .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    thead { background: var(--surface); }
+    th {
+      font-family: var(--mono); font-size: 0.65rem; text-transform: uppercase;
+      letter-spacing: 1.5px; color: var(--muted); padding: 12px 14px;
+      text-align: left; border-bottom: 1px solid var(--border);
+    }
+    td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--surface2); }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 20px;
+      font-family: var(--mono); font-size: 0.68rem; font-weight: 500;
+    }
+    .badge-ok { background: rgba(0,229,160,.12); color: var(--accent); border: 1px solid rgba(0,229,160,.25); }
+    .badge-low { background: rgba(255,112,67,.12); color: var(--warn); border: 1px solid rgba(255,112,67,.25); }
+    .badge-mid { background: rgba(79,142,255,.12); color: var(--accent2); border: 1px solid rgba(79,142,255,.25); }
+
+    .qty-badge { font-family: var(--mono); font-size: 0.82rem; }
+    .qty-low { color: var(--warn); }
+    .qty-ok { color: var(--accent); }
+
+    .row-actions { display: flex; gap: 6px; }
+    .icon-btn {
+      background: none; border: 1px solid var(--border); border-radius: 5px;
+      color: var(--muted); font-size: 0.75rem; padding: 4px 8px; cursor: pointer;
+      transition: all .2s; font-family: var(--mono);
+    }
+    .icon-btn:hover { border-color: var(--warn); color: var(--warn); }
+    .icon-btn.restock:hover { border-color: var(--accent); color: var(--accent); }
+
+    .empty-state {
+      text-align: center; padding: 60px 20px; color: var(--muted);
+      font-family: var(--mono); font-size: 0.8rem;
+    }
+
+    /* ── CHAT PANEL ── */
+    .chat-panel {
+      grid-area: chat;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex; flex-direction: column;
+    }
+    .chat-header {
+      padding: 16px 18px; border-bottom: 1px solid var(--border);
+      font-family: var(--head); font-size: 1rem;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .ai-icon {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; color: #000; font-weight: 700;
+    }
+
+    .chat-messages {
+      flex: 1; overflow-y: auto; padding: 16px; display: flex;
+      flex-direction: column; gap: 12px;
+    }
+    .msg {
+      max-width: 90%; padding: 10px 13px; border-radius: 10px;
+      font-size: 0.82rem; line-height: 1.55; animation: fadeUp .25s ease;
+    }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+    .msg-ai {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 10px 10px 10px 2px; align-self: flex-start;
+    }
+    .msg-user {
+      background: rgba(0,229,160,.12); border: 1px solid rgba(0,229,160,.2);
+      border-radius: 10px 10px 2px 10px; align-self: flex-end;
+      color: var(--accent);
+    }
+    .msg-label { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); margin-bottom: 4px; }
+
+    .chat-input-area {
+      padding: 14px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px;
+    }
+    #chatInput {
+      flex: 1; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); font-family: var(--body); font-size: 0.82rem;
+      padding: 9px 12px; outline: none; resize: none; transition: border .2s;
+    }
+    #chatInput:focus { border-color: var(--accent); }
+    #sendBtn {
+      background: var(--accent); border: none; border-radius: 8px;
+      color: #000; font-family: var(--head); font-size: 0.85rem;
+      padding: 9px 14px; cursor: pointer; transition: opacity .2s;
+      white-space: nowrap;
+    }
+    #sendBtn:hover { opacity: .85; }
+    #sendBtn:disabled { opacity: .4; cursor: not-allowed; }
+
+    .typing-indicator { display: flex; gap: 4px; align-items: center; padding: 4px 0; }
+    .typing-indicator span {
+      width: 6px; height: 6px; background: var(--muted); border-radius: 50%;
+      animation: blink 1.2s infinite;
+    }
+    .typing-indicator span:nth-child(2) { animation-delay: .2s; }
+    .typing-indicator span:nth-child(3) { animation-delay: .4s; }
+    @keyframes blink { 0%,80%,100%{opacity:.2} 40%{opacity:1} }
+
+    /* ── FOOTER ── */
+    footer {
+      grid-area: footer;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 28px;
+      font-family: var(--mono); font-size: 0.67rem; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.7); z-index: 200;
+      align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 24px; width: 360px; max-width: 95vw;
+    }
+    .modal h3 { font-family: var(--head); margin-bottom: 16px; }
+    .modal input {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 6px; color: var(--text); font-family: var(--body);
+      font-size: 0.85rem; padding: 9px 12px; outline: none; margin-bottom: 10px;
+    }
+    .modal input:focus { border-color: var(--accent); }
+    .modal-actions { display: flex; gap: 8px; margin-top: 6px; }
+    .btn-cancel { background: var(--surface2); color: var(--text); flex: 1; }
+    .btn-save { flex: 2; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    @media (max-width: 900px) {
+      body { grid-template-columns: 1fr; grid-template-areas: "header" "main" "chat" "sidebar" "footer"; }
+      .chat-panel { height: 420px; }
+      aside { border-right: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">Stock<span>Mind</span></div>
+  <div class="header-meta">
+    <span><span class="live-dot"></span> AI Ready</span>
+    <span id="headerDate"></span>
+  </div>
+</header>
+
+<!-- SIDEBAR -->
+<aside>
+  <div class="sidebar-title">Overview</div>
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-num" id="statTotal">0</div><div class="stat-label">Total SKUs</div></div>
+    <div class="stat-card"><div class="stat-num" id="statLow" style="color:var(--warn)">0</div><div class="stat-label">Low Stock</div></div>
+    <div class="stat-card"><div class="stat-num" id="statVal">$0</div><div class="stat-label">Inv. Value</div></div>
+    <div class="stat-card"><div class="stat-num" id="statCats">0</div><div class="stat-label">Categories</div></div>
+  </div>
+
+  <div class="sidebar-title" style="margin-top:8px">Add Product</div>
+  <div class="add-form">
+    <input id="newName" placeholder="Product name" />
+    <input id="newSKU" placeholder="SKU (e.g. ELC-001)" />
+    <input id="newQty" type="number" placeholder="Quantity" min="0" />
+    <input id="newPrice" type="number" placeholder="Unit price ($)" min="0" step="0.01"/>
+    <input id="newMin" type="number" placeholder="Min stock level" min="0" />
+    <select id="newCat">
+      <option value="">Select category…</option>
+      <option>Electronics</option>
+      <option>Furniture</option>
+      <option>Clothing</option>
+      <option>Food & Beverage</option>
+      <option>Tools</option>
+      <option>Other</option>
+    </select>
+    <button class="btn" onclick="addProduct()">+ Add Product</button>
+  </div>
+
+  <div class="sidebar-title">Categories</div>
+  <div class="cat-list" id="catList"></div>
+</aside>
+
+<!-- MAIN TABLE -->
+<main>
+  <div class="main-toolbar">
+    <input class="search-box" id="searchBox" placeholder="Search by name, SKU, or category…" oninput="renderTable()" />
+    <select class="filter-select" id="filterStatus" onchange="renderTable()">
+      <option value="">All status</option>
+      <option value="low">Low Stock</option>
+      <option value="ok">In Stock</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>SKU</th>
+          <th>Category</th>
+          <th>Qty</th>
+          <th>Min Level</th>
+          <th>Unit Price</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <tr><td colspan="8" class="empty-state">No products yet — add one from the sidebar.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<!-- CHAT PANEL -->
+<div class="chat-panel">
+  <div class="chat-header">
+    <div class="ai-icon">AI</div>
+    StockMind Assistant
+  </div>
+  <div class="chat-messages" id="chatMessages">
+    <div class="msg msg-ai">
+      <div class="msg-label">STOCKMIND AI</div>
+      Hi! I'm your inventory assistant. Ask me things like:<br><br>
+      • "Which items are low on stock?"<br>
+      • "What's my total inventory value?"<br>
+      • "Add 50 units to SKU ELC-001"<br>
+      • "Show me all Electronics"
+    </div>
+  </div>
+  <div class="chat-input-area">
+    <textarea id="chatInput" rows="1" placeholder="Ask about your inventory…" onkeydown="handleKey(event)"></textarea>
+    <button id="sendBtn" onclick="sendChat()">Send</button>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <span>StockMind v1.0 — Relational Inventory Control</span>
+  <span id="footerCount">0 products tracked</span>
+</footer>
+
+<!-- RESTOCK MODAL -->
+<div class="modal-overlay" id="restockModal">
+  <div class="modal">
+    <h3>Restock Product</h3>
+    <p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">Adding units to: <strong id="restockName"></strong></p>
+    <input id="restockQty" type="number" placeholder="Units to add" min="1" />
+    <div class="modal-actions">
+      <button class="btn btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-save" onclick="confirmRestock()">Restock</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+//  DATA STORE
+// ─────────────────────────────────────────────
+let inventory = JSON.parse(localStorage.getItem('stockmind_inventory') || '[]');
+let restockTarget = null;
+let activeCategory = null;
+
+// Seed demo data if empty
+if (inventory.length === 0) {
+  inventory = [
+    { id: uid(), name: 'Wireless Headphones', sku: 'ELC-001', category: 'Electronics', qty: 8, min: 10, price: 49.99 },
+    { id: uid(), name: 'Office Chair', sku: 'FRN-002', category: 'Furniture', qty: 25, min: 5, price: 199.00 },
+    { id: uid(), name: 'USB-C Hub', sku: 'ELC-003', category: 'Electronics', qty: 3, min: 15, price: 34.99 },
+    { id: uid(), name: 'Denim Jacket', sku: 'CLT-004', category: 'Clothing', qty: 40, min: 10, price: 79.99 },
+    { id: uid(), name: 'Green Tea Box', sku: 'FNB-005', category: 'Food & Beverage', qty: 2, min: 20, price: 12.50 },
+    { id: uid(), name: 'Power Drill', sku: 'TLS-006', category: 'Tools', qty: 12, min: 5, price: 89.00 },
+  ];
+  save();
+}
+
+function uid() { return Math.random().toString(36).slice(2, 9); }
+function save() { localStorage.setItem('stockmind_inventory', JSON.stringify(inventory)); }
+
+// ─────────────────────────────────────────────
+//  RENDER
+// ─────────────────────────────────────────────
+function renderAll() { renderTable(); renderSidebar(); renderStats(); }
+
+function getFiltered() {
+  const q = (document.getElementById('searchBox')?.value || '').toLowerCase();
+  const st = document.getElementById('filterStatus')?.value || '';
+  return inventory.filter(p => {
+    const matchQ = !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
+    const matchCat = !activeCategory || p.category === activeCategory;
+    const isLow = p.qty <= p.min;
+    const matchSt = !st || (st === 'low' ? isLow : !isLow);
+    return matchQ && matchCat && matchSt;
+  });
+}
+
+function renderTable() {
+  const data = getFiltered();
+  const tbody = document.getElementById('tableBody');
+  if (data.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No products match your filters.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = data.map(p => {
+    const low = p.qty <= p.min;
+    const status = low ? `<span class="badge badge-low">Low</span>` : `<span class="badge badge-ok">OK</span>`;
+    const qtyClass = low ? 'qty-low' : 'qty-ok';
+    return `<tr>
+      <td><strong>${p.name}</strong></td>
+      <td><span style="font-family:var(--mono);font-size:.77rem;color:var(--muted)">${p.sku}</span></td>
+      <td><span class="badge badge-mid">${p.category}</span></td>
+      <td class="qty-badge ${qtyClass}">${p.qty}</td>
+      <td style="font-family:var(--mono);font-size:.77rem;color:var(--muted)">${p.min}</td>
+      <td style="font-family:var(--mono);font-size:.8rem">$${parseFloat(p.price).toFixed(2)}</td>
+      <td>${status}</td>
+      <td><div class="row-actions">
+        <button class="icon-btn restock" onclick="openRestock('${p.id}')">+Stock</button>
+        <button class="icon-btn" onclick="removeProduct('${p.id}')">✕</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderSidebar() {
+  const cats = {};
+  inventory.forEach(p => { cats[p.category] = (cats[p.category] || 0) + 1; });
+  const list = document.getElementById('catList');
+  list.innerHTML = `<div class="cat-chip ${!activeCategory ? 'active' : ''}" onclick="filterCat(null)">
+    <span>All Products</span><span class="cat-count">${inventory.length}</span>
+  </div>` + Object.entries(cats).map(([c, n]) =>
+    `<div class="cat-chip ${activeCategory === c ? 'active' : ''}" onclick="filterCat('${c}')">
+      <span>${c}</span><span class="cat-count">${n}</span>
+    </div>`).join('');
+}
+
+function renderStats() {
+  const low = inventory.filter(p => p.qty <= p.min).length;
+  const val = inventory.reduce((s, p) => s + p.qty * p.price, 0);
+  const cats = new Set(inventory.map(p => p.category)).size;
+  document.getElementById('statTotal').textContent = inventory.length;
+  document.getElementById('statLow').textContent = low;
+  document.getElementById('statVal').textContent = '$' + (val >= 1000 ? (val/1000).toFixed(1)+'k' : val.toFixed(0));
+  document.getElementById('statCats').textContent = cats;
+  document.getElementById('footerCount').textContent = `${inventory.length} products tracked`;
+}
+
+// ─────────────────────────────────────────────
+//  CRUD
+// ─────────────────────────────────────────────
+function addProduct() {
+  const name = document.getElementById('newName').value.trim();
+  const sku = document.getElementById('newSKU').value.trim();
+  const qty = parseInt(document.getElementById('newQty').value);
+  const price = parseFloat(document.getElementById('newPrice').value);
+  const min = parseInt(document.getElementById('newMin').value);
+  const category = document.getElementById('newCat').value;
+
+  if (!name || !sku || isNaN(qty) || isNaN(price) || isNaN(min) || !category) {
+    alert('Please fill in all fields!'); return;
+  }
+  if (inventory.find(p => p.sku === sku)) { alert('SKU already exists!'); return; }
+
+  inventory.push({ id: uid(), name, sku, qty, price, min, category });
+  save(); renderAll();
+  ['newName','newSKU','newQty','newPrice','newMin'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('newCat').value = '';
+}
+
+function removeProduct(id) {
+  if (!confirm('Remove this product?')) return;
+  inventory = inventory.filter(p => p.id !== id);
+  save(); renderAll();
+}
+
+function filterCat(cat) { activeCategory = cat; renderAll(); }
+
+// ─────────────────────────────────────────────
+//  RESTOCK MODAL
+// ─────────────────────────────────────────────
+function openRestock(id) {
+  restockTarget = id;
+  const p = inventory.find(x => x.id === id);
+  document.getElementById('restockName').textContent = p.name;
+  document.getElementById('restockQty').value = '';
+  document.getElementById('restockModal').classList.add('open');
+}
+function closeModal() { document.getElementById('restockModal').classList.remove('open'); restockTarget = null; }
+function confirmRestock() {
+  const qty = parseInt(document.getElementById('restockQty').value);
+  if (isNaN(qty) || qty < 1) { alert('Enter a valid quantity'); return; }
+  const p = inventory.find(x => x.id === restockTarget);
+  if (p) { p.qty += qty; save(); renderAll(); }
+  closeModal();
+}
+
+// ─────────────────────────────────────────────
+//  AI CHAT — calls your local Node.js server
+// ─────────────────────────────────────────────
+function handleKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } }
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  appendMsg(msg, 'user');
+  input.value = '';
+  document.getElementById('sendBtn').disabled = true;
+
+  // Build inventory context for the AI
+  const context = buildContext();
+  const typingEl = showTyping();
+
+  try {
+    const res = await fetch('http://localhost:3000/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg, inventoryContext: context })
+    });
+
+    if (!res.ok) throw new Error(`Server error: ${res.status}`);
+    const data = await res.json();
+    typingEl.remove();
+    appendMsg(data.reply, 'ai');
+
+    // If AI suggests adding stock, parse and apply
+    if (data.action === 'restock' && data.sku && data.qty) {
+      const p = inventory.find(x => x.sku === data.sku);
+      if (p) { p.qty += data.qty; save(); renderAll(); }
+    }
+  } catch (err) {
+    typingEl.remove();
+    appendMsg(`⚠️ Could not connect to the server. Make sure Node.js is running on port 3000!\n\nError: ${err.message}`, 'ai');
+  }
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function buildContext() {
+  const low = inventory.filter(p => p.qty <= p.min);
+  const totalVal = inventory.reduce((s,p) => s + p.qty * p.price, 0);
+  return `
+INVENTORY SUMMARY:
+- Total products: ${inventory.length}
+- Low stock items: ${low.length}
+- Total inventory value: $${totalVal.toFixed(2)}
+
+FULL INVENTORY LIST:
+${inventory.map(p => `  • ${p.name} (SKU: ${p.sku}) | Category: ${p.category} | Qty: ${p.qty} | Min Level: ${p.min} | Price: $${p.price} | Status: ${p.qty <= p.min ? 'LOW STOCK' : 'OK'}`).join('\n')}
+`.trim();
+}
+
+function appendMsg(text, who) {
+  const box = document.getElementById('chatMessages');
+  const d = document.createElement('div');
+  d.className = `msg msg-${who}`;
+  d.innerHTML = `<div class="msg-label">${who === 'ai' ? 'STOCKMIND AI' : 'YOU'}</div>${text.replace(/\n/g,'<br>')}`;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+
+function showTyping() {
+  const box = document.getElementById('chatMessages');
+  const d = document.createElement('div');
+  d.className = 'msg msg-ai';
+  d.innerHTML = `<div class="msg-label">STOCKMIND AI</div><div class="typing-indicator"><span></span><span></span><span></span></div>`;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+  return d;
+}
+
+// ─────────────────────────────────────────────
+//  INIT
+// ─────────────────────────────────────────────
+document.getElementById('headerDate').textContent = new Date().toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'});
+renderAll();
+</script>
+</body>
+</html>
